@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Teachable Machine Webcam</title>
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        margin: 0;
+        font-family: Arial, sans-serif;
+      }
+      video {
+        width: 400px;
+        height: 300px;
+        border: 2px solid #000;
+        background: #000;
+      }
+      #label {
+        margin-top: 20px;
+        font-size: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="webcam" autoplay playsinline muted></video>
+    <div id="label">Wachten op herkenning...</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.5.0/dist/tf.min.js"></script>
+    <script>
+      // Attempt to load the Teachable Machine library from the primary source
+      const teachableMachineScript = document.createElement("script");
+      teachableMachineScript.src =
+        "https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js";
+      teachableMachineScript.onload = () => {
+        console.log("Teachable Machine library loaded successfully.");
+        init();
+      };
+      teachableMachineScript.onerror = () => {
+        console.error(
+          "Failed to load Teachable Machine library. Check the URL or network connection."
+        );
+        document.getElementById("label").innerText =
+          "Error: tmImage not loaded.";
+      };
+      document.head.appendChild(teachableMachineScript);
+    </script>
+
+    <script>
+      const URL = "https://teachablemachine.withgoogle.com/models/P2kOjid7fV/";
+      let model, webcamElement, labelElement;
+
+      async function init() {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        try {
+          // Load the model
+          model = await tmImage.load(modelURL, metadataURL);
+
+          // Get webcam and label elements
+          webcamElement = document.getElementById("webcam");
+          labelElement = document.getElementById("label");
+
+          // Access the webcam
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+          });
+          webcamElement.srcObject = stream;
+
+          webcamElement.onloadedmetadata = () => {
+            webcamElement.play();
+            loop();
+          };
+        } catch (err) {
+          if (labelElement) {
+            labelElement.innerText = "Error: " + err.message;
+          }
+          console.error("Initialization error:", err);
+        }
+      }
+
+      async function loop() {
+        try {
+          const prediction = await model.predict(webcamElement);
+          let highestProb = 0;
+          let predictedClass = "Niks";
+
+          prediction.forEach((p) => {
+            if (p.probability > highestProb) {
+              highestProb = p.probability;
+              predictedClass = p.className;
+            }
+          });
+
+          if (labelElement) {
+            labelElement.innerText = predictedClass;
+          }
+        } catch (err) {
+          if (labelElement) {
+            labelElement.innerText = "Prediction error: " + err.message;
+          }
+          console.error("Prediction error:", err);
+        }
+
+        requestAnimationFrame(loop);
+      }
+    </script>
+  </body>
+</html>
